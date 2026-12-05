@@ -1,6 +1,6 @@
 # sortviral-mcp
 
-Use [SortViral](https://sortviral.com) from Claude Desktop, Claude Code, Cursor, Windsurf or any app that runs local MCP servers. Ask "find the outliers on @mrbeast's TikTok from the last 90 days" and SortViral loads and scores the page in your own Chrome, signed in as you.
+TikTok, Instagram and YouTube MCP server. Use [SortViral](https://sortviral.com) from Claude Desktop, Claude Code, Cursor, Windsurf or any app that runs local MCP servers. Ask "find the outliers on @mrbeast's TikTok from the last 90 days" and SortViral loads and scores the page in your own Chrome, signed in as you.
 
 This package only passes messages between your AI app and the SortViral Chrome extension over `ws://127.0.0.1` (ports 47821–47860, one per AI chat). It has no dependencies and sends nothing to any server.
 
