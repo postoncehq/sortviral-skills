@@ -2,7 +2,7 @@
 
 # SortViral Skills
 
-Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI. The official [SortViral](https://sortviral.com/ai/?utm_source=github&utm_campaign=skills) MCP server and skills for Claude, Claude Code, Cursor, Codex, Windsurf and any MCP app: your AI loads a creator's posts in your own Chrome, scores each one against the creator's usual views, and tells you which formats keep beating it.
+TikTok, Instagram and YouTube MCP: sort any creator's posts by views and find the viral outliers and winning formats from your AI. The official [SortViral](https://sortviral.com/ai/?utm_source=github&utm_campaign=skills) MCP server and skills for Claude, Claude Code, Cursor, Codex, Windsurf and any MCP app: your AI loads a creator's posts in your own Chrome, scores each one against the creator's usual views, and tells you which formats keep beating it.
 
 > **Requires the free [SortViral Chrome extension](https://chromewebstore.google.com/detail/dpeebhlgjdcgmeceoajfipifboiglfgj?utm_source=github).** It does the work in your own Chrome, signed in as you. No API key, no server, no account. Read-only: it never posts, likes or follows.
 

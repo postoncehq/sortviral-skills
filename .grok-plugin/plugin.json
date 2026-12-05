@@ -1,7 +1,7 @@
 {
   "name": "sortviral",
   "version": "0.1.0",
-  "description": "Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI: SortViral loads their posts in your own Chrome, scores each against the creator's usual views, and groups the formats that keep beating it. Read-only. Requires the free SortViral Chrome extension.",
+  "description": "TikTok, Instagram and YouTube MCP: sort any creator's posts by views and find the viral outliers and winning formats from your AI: SortViral loads their posts in your own Chrome, scores each against the creator's usual views, and groups the formats that keep beating it. Read-only. Requires the free SortViral Chrome extension.",
   "author": {
     "name": "SortViral",
     "url": "https://sortviral.com"
@@ -10,6 +10,9 @@
   "repository": "https://github.com/postoncehq/sortviral-skills",
   "license": "MIT",
   "keywords": [
+    "tiktok-mcp",
+    "instagram-mcp",
+    "youtube-mcp",
     "sortviral",
     "tiktok",
     "instagram",
