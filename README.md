@@ -24,7 +24,8 @@ Claude: Loaded his latest 100 posts and scored each against his usual views.
 | App | How |
 | --- | --- |
 | Claude Code | `/plugin marketplace add postoncehq/sortviral-skills` then `/plugin install sortviral@sortviral-skills` (MCP + skills), or `claude mcp add sortviral -- npx -y sortviral-mcp` (MCP only) |
-| Claude Desktop, Cursor, Windsurf, Cline | Add `{ "mcpServers": { "sortviral": { "command": "npx", "args": ["-y", "sortviral-mcp"] } } }` to the app's MCP settings |
+| Claude Desktop (one click) | Download [sortviral.mcpb](https://github.com/postoncehq/sortviral-skills/releases/latest/download/sortviral.mcpb), double-click it, then click Install |
+| Cursor, Windsurf, Cline, Claude Desktop | Add `{ "mcpServers": { "sortviral": { "command": "npx", "args": ["-y", "sortviral-mcp"] } } }` to the app's MCP settings |
 | Codex | `codex mcp add sortviral -- npx -y sortviral-mcp` |
 
 SortViral connects by itself, with no code to approve. Step-by-step for each app: [sortviral.com/ai](https://sortviral.com/ai/?utm_source=github&utm_campaign=skills).
