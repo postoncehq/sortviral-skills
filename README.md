@@ -63,6 +63,10 @@ When the video is filmed, [PostOnce](https://postonce.to?utm_source=github&utm_c
 
 The MCP server is in [`server/`](server/) (no dependencies; `node --test server/test` runs its tests) and is published to npm as [`sortviral-mcp`](https://www.npmjs.com/package/sortviral-mcp). `Dockerfile` runs it from source.
 
+## Like it?
+
+If SortViral saves you time, ⭐ star this repo. It helps other creators find it.
+
 ## Privacy
 
 Everything runs in your browser. The bridge (`sortviral-mcp`) only passes messages between your AI app and the extension over `ws://127.0.0.1` and sends nothing to any server. [Privacy policy](https://sortviral.com/privacy/).
