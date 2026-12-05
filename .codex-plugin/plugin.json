@@ -1,0 +1,22 @@
+{
+  "name": "sortviral",
+  "version": "0.1.0",
+  "description": "Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI: SortViral loads their posts in your own Chrome, scores each against the creator's usual views, and groups the formats that keep beating it. Read-only. Requires the free SortViral Chrome extension.",
+  "author": {
+    "name": "SortViral"
+  },
+  "homepage": "https://sortviral.com/ai/",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "SortViral",
+    "shortDescription": "Find viral outliers on TikTok and Reels.",
+    "longDescription": "Outlier, format and competitor research for TikTok, Instagram, YouTube, Facebook and Pinterest, from real numbers loaded in your own Chrome. Requires the free SortViral Chrome extension.",
+    "developerName": "SortViral",
+    "category": "Research",
+    "capabilities": [
+      "Read"
+    ],
+    "defaultPrompt": "Find the outliers on @mrbeast's TikTok from the last 90 days and tell me which format to copy."
+  }
+}

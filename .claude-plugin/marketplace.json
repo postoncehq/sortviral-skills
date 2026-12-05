@@ -1,0 +1,27 @@
+{
+  "name": "sortviral-skills",
+  "owner": {
+    "name": "SortViral",
+    "url": "https://sortviral.com"
+  },
+  "metadata": {
+    "description": "SortViral: viral outlier and format research for TikTok, Instagram and YouTube from your AI."
+  },
+  "plugins": [
+    {
+      "name": "sortviral",
+      "source": "./",
+      "description": "Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI. Requires the free SortViral Chrome extension.",
+      "version": "0.1.0",
+      "category": "research",
+      "keywords": [
+        "tiktok",
+        "instagram",
+        "youtube",
+        "outliers",
+        "viral",
+        "content-research"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "sortviral",
+  "version": "0.1.0",
+  "description": "Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI: SortViral loads their posts in your own Chrome, scores each against the creator's usual views, and groups the formats that keep beating it. Read-only. Requires the free SortViral Chrome extension.",
+  "author": {
+    "name": "SortViral",
+    "url": "https://sortviral.com"
+  },
+  "homepage": "https://sortviral.com/ai/",
+  "repository": "https://github.com/postoncehq/sortviral-skills",
+  "license": "MIT",
+  "keywords": [
+    "sortviral",
+    "tiktok",
+    "instagram",
+    "instagram-reels",
+    "youtube",
+    "youtube-shorts",
+    "outliers",
+    "viral",
+    "viral-videos",
+    "content-research",
+    "competitor-research",
+    "creator-analytics",
+    "social-media-analytics",
+    "video-formats",
+    "hooks",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "sortviral": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "sortviral-mcp"
+      ]
+    }
+  }
+}
