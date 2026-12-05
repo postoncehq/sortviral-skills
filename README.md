@@ -19,14 +19,14 @@ Claude: Loaded his latest 100 posts and scored each against his usual views.
 ## Install
 
 1. Install the [SortViral Chrome extension](https://chromewebstore.google.com/detail/dpeebhlgjdcgmeceoajfipifboiglfgj?utm_source=github) and keep Chrome open.
-2. Add SortViral to your AI app. The easiest way: ask it, *"Add the SortViral MCP server to this app: npx -y sortviral-mcp"*. Or:
+2. Add SortViral to your AI app. The easiest way: ask it, *"Add the SortViral MCP server to this app: npx -y sortviral-mcp@1.1.3"*. Or:
 
 | App | How |
 | --- | --- |
-| Claude Code | `/plugin marketplace add postoncehq/sortviral-skills` then `/plugin install sortviral@sortviral-skills` (MCP + skills), or `claude mcp add sortviral -- npx -y sortviral-mcp` (MCP only) |
+| Claude Code | `/plugin marketplace add postoncehq/sortviral-skills` then `/plugin install sortviral@sortviral-skills` (MCP + skills), or `claude mcp add sortviral -- npx -y sortviral-mcp@1.1.3` (MCP only) |
 | Claude Desktop (one click) | Download [sortviral.mcpb](https://github.com/postoncehq/sortviral-skills/releases/latest/download/sortviral.mcpb), double-click it, then click Install |
-| Cursor, Windsurf, Cline, Claude Desktop | Add `{ "mcpServers": { "sortviral": { "command": "npx", "args": ["-y", "sortviral-mcp"] } } }` to the app's MCP settings |
-| Codex | `codex mcp add sortviral -- npx -y sortviral-mcp` |
+| Cursor, Windsurf, Cline, Claude Desktop | Add `{ "mcpServers": { "sortviral": { "command": "npx", "args": ["-y", "sortviral-mcp@1.1.3"] } } }` to the app's MCP settings |
+| Codex | `codex mcp add sortviral -- npx -y sortviral-mcp@1.1.3` |
 | Gemini CLI | `gemini extensions install https://github.com/postoncehq/sortviral-skills` |
 
 SortViral connects by itself, with no code to approve. Step-by-step for each app: [sortviral.com/ai](https://sortviral.com/ai/?utm_source=github&utm_campaign=skills).
@@ -57,7 +57,7 @@ Works on Instagram (Reels, Posts, search, hashtags), TikTok (profiles, search, h
 
 ## Post what you make
 
-When the video is filmed, [PostOnce](https://postonce.to?utm_source=github&utm_campaign=sortviral-skills) posts one upload to TikTok, Instagram, YouTube and more, and has its own MCP.
+When the video is filmed, [PostOnce](https://postonce.to), from the makers of SortViral, posts one upload to TikTok, Instagram, YouTube and more, and has its own MCP.
 
 ## Source
 

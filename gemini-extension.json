@@ -8,7 +8,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "sortviral-mcp"
+        "sortviral-mcp@1.1.3"
       ]
     }
   }
