@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.postoncehq/sortviral",
+  "title": "SortViral",
+  "description": "Find any TikTok, Instagram or YouTube creator's viral outliers and winning formats from your AI.",
+  "websiteUrl": "https://sortviral.com/ai/",
+  "repository": { "url": "https://github.com/postoncehq/sortviral-skills", "source": "github" },
+  "version": "1.1.2",
+  "packages": [
+    { "registryType": "npm", "identifier": "sortviral-mcp", "version": "1.1.2", "transport": { "type": "stdio" } }
+  ]
+}

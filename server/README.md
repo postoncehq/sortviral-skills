@@ -1,0 +1,23 @@
+# sortviral-mcp
+
+Use [SortViral](https://sortviral.com) from Claude Desktop, Claude Code, Cursor, Windsurf or any app that runs local MCP servers. Ask "find the outliers on @mrbeast's TikTok from the last 90 days" and SortViral loads and scores the page in your own Chrome, signed in as you.
+
+This package only passes messages between your AI app and the SortViral Chrome extension over `ws://127.0.0.1` (ports 47821–47860, one per AI chat). It has no dependencies and sends nothing to any server.
+
+## Setup
+
+Install SortViral in Chrome, then ask your AI app: "Add the SortViral MCP (npx -y sortviral-mcp)". Or add it yourself:
+
+```json
+{ "mcpServers": { "sortviral": { "command": "npx", "args": ["-y", "sortviral-mcp"] } } }
+```
+
+Claude Code: `claude mcp add sortviral -- npx -y sortviral-mcp`
+
+That's it: Chrome must be open, and SortViral connects with no code.
+
+## Tools
+
+`sort_page`, `find_outliers`, `scan_watchlist`, `list_watchlist`, `add_to_watchlist`, `get_post`, `get_transcript`, `find_formats`, `search`, `similar_accounts` (Instagram's Similar accounts list for a profile, each measured for recent reach). The Formats method (group posts by hook and filming style, rank by median outlier score) comes with the server's instructions and as the `find_formats` prompt. Read-only: nothing is posted, liked or followed. Requests run one at a time at the same pace as the extension.
+
+Only Chrome extensions can connect to the bridge (web pages are refused by origin). The SortViral store extension connects directly; any other extension (a test build) must be approved once with a 4-digit code, stored in `~/.config/sortviral-mcp/pair.json`.
