@@ -18,6 +18,6 @@ That's it: Chrome must be open, and SortViral connects with no code.
 
 ## Tools
 
-`sort_page`, `find_outliers`, `scan_watchlist`, `list_watchlist`, `add_to_watchlist`, `get_post`, `get_transcript`, `find_formats`, `search`, `similar_accounts` (Instagram's Similar accounts list for a profile, each measured for recent reach). The Formats method (group posts by hook and filming style, rank by median outlier score) comes with the server's instructions and as the `find_formats` prompt. Read-only: nothing is posted, liked or followed. Requests run one at a time at the same pace as the extension.
+`sort_page`, `find_outliers` (profile links or `["watchlist"]`), `list_watchlist`, `add_to_watchlist`, `get_post`, `get_transcript`, `find_formats`, `search`, `similar_accounts` (accounts like an Instagram or TikTok creator, each measured for recent reach). The Formats method (group posts by hook and filming style, rank by median outlier score) comes with the server's instructions and as the `find_formats` prompt. Read-only: nothing is posted, liked or followed. Requests run one at a time at the same pace as the extension.
 
 Only Chrome extensions can connect to the bridge (web pages are refused by origin). The SortViral store extension connects directly; any other extension (a test build) must be approved once with a 4-digit code, stored in `~/.config/sortviral-mcp/pair.json`.

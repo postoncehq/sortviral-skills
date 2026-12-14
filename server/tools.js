@@ -13,13 +13,8 @@ export const TOOLS = [
   },
   {
     name: 'find_outliers',
-    description: 'Scan several creators and return their best posts combined, each scored against its own creator\'s usual. Creators are profile links on any supported platform.',
-    inputSchema: { type: 'object', properties: { creators: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 25, description: 'Profile links' }, days: { ...days, default: 90 }, metric, limit: { ...limit, default: 20 } }, required: ['creators'] }
-  },
-  {
-    name: 'scan_watchlist',
-    description: 'Scan every creator on the user\'s SortViral Watchlist and return the combined top posts, each scored against its own creator.',
-    inputSchema: { type: 'object', properties: { days: { ...days, default: 90 }, metric, limit: { ...limit, default: 20 } } }
+    description: 'Scan several creators, or every creator on the user\'s SortViral Watchlist, and return their best posts combined, each scored against its own creator\'s usual. Creators are profile links on any supported platform, or ["watchlist"].',
+    inputSchema: { type: 'object', properties: { creators: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 25, description: 'Profile links, or ["watchlist"] for the whole Watchlist' }, days: { ...days, default: 90 }, metric, limit: { ...limit, default: 20 } }, required: ['creators'] }
   },
   { name: 'list_watchlist', description: 'List the creators on the user\'s SortViral Watchlist, and their bookmarked posts.', inputSchema: { type: 'object', properties: {} } },
   {
@@ -40,12 +35,12 @@ export const TOOLS = [
   {
     name: 'find_formats',
     description: 'Return a creator\'s loaded posts (or every scanned Watchlist creator\'s; an Instagram link is read from the profile page, which carries captions) with captions, transcripts where published and outlier scores, grouped for you to name the recurring formats: hook pattern plus how it is filmed. Rank formats by the median outlier score of their posts.',
-    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Creator page link, or "watchlist"' }, limit: { ...limit, default: 100 } }, required: ['url'] }
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Creator page link, or "watchlist"' }, limit: { ...limit, default: 100, description: 'How many of the newest posts to read and return (at least 30). Only these are loaded, so big accounts finish fast.' } }, required: ['url'] }
   },
   {
     name: 'similar_accounts',
-    description: 'The accounts Instagram lists as similar to a profile (the "Similar accounts" button next to Follow; reading it follows no one), each with followers and how far their posts from the last `days` travel: reach = median views ÷ followers, and a trend (rising, steady, flat). Sorted rising first. Feed the rising ones back in to find more creators.',
-    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Instagram profile link, e.g. https://www.instagram.com/mkbhd/' }, days: { ...days, default: 14 }, limit: { type: 'integer', minimum: 1, maximum: 30, default: 10, description: 'How many similar accounts to return and measure.' }, measure: { type: 'boolean', default: true, description: 'Scan each account\'s recent posts for reach. False returns the list alone, faster.' } }, required: ['url'] }
+    description: 'Accounts similar to an Instagram or TikTok creator, each with followers and how far their posts from the last `days` travel: reach = median views ÷ followers, and a trend (rising, steady, flat). Sorted rising first. Feed the rising ones back in to find more creators. Instagram: the "Similar accounts" list next to Follow. TikTok has no such list on the web, so it returns the accounts the creator tags in recent captions plus TikTok people search for `keywords` (default: the creator\'s top hashtags); for a niche with few hashtags, pass keywords. Reading follows no one.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'Instagram or TikTok profile link, e.g. https://www.instagram.com/mkbhd/ or https://www.tiktok.com/@mrbeast' }, keywords: { type: 'array', items: { type: 'string' }, maxItems: 3, description: 'TikTok only: niche words to search people for, e.g. ["tiktok shop tips", "ugc coach"]. Default: the creator\'s top hashtags.' }, days: { ...days, default: 14 }, limit: { type: 'integer', minimum: 1, maximum: 30, default: 10, description: 'How many similar accounts to return and measure.' }, measure: { type: 'boolean', default: true, description: 'Scan each account\'s recent posts for reach. False returns the list alone, faster.' } }, required: ['url'] }
   },
   {
     name: 'search',
@@ -59,7 +54,7 @@ export const TOOL_NAMES = new Set(TOOLS.map(t => t.name));
 // Formats is a skill the AI runs, not an extension feature (founder, 2026-12-04): every MCP app loads these
 // instructions when it connects, and the same method is a prompt (a slash command in Claude and Cursor).
 const FORMATS_METHOD = `Finding formats (when asked for formats, hooks, styles or "what works" on a creator, a niche or the Watchlist):
-1. Call find_formats with the creator's page link (on Instagram the profile link, instagram.com/name/, not the Reels tab: only the profile page carries captions), or "watchlist" (call scan_watchlist first if it says the Watchlist isn't scanned). For several creators, run it once per creator.
+1. Call find_formats with the creator's page link (on Instagram the profile link, instagram.com/name/, not the Reels tab: only the profile page carries captions), or "watchlist" (if it says the Watchlist isn't scanned, call find_outliers with creators ["watchlist"] first). For several creators, run it once per creator.
 2. A format is a hook pattern plus how the video is filmed, e.g. "Price reveal, street interview" or "Before/after, one static shot". Read each post's caption, transcript and type. Group posts that share both; a format needs at least 2 posts. Put the rest under Other and leave it out.
 3. Rank formats by the MEDIAN outlier score of their posts, never by their single best post. Outlier = views ÷ the creator's usual (1.0x is normal).
 4. For each format give: a short name, a one-line definition someone could film from, the post count, the median outlier score, and the 3 best posts as links with their scores.
