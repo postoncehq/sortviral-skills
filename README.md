@@ -1,6 +1,6 @@
 <p align="center"><img src=".github/cover.png" alt="SortViral: find the viral outliers on TikTok, Instagram and YouTube" width="100%"></p>
 
-# SortViral Skills
+# SortViral: TikTok, Instagram & YouTube MCP
 
 [![postoncehq/sortviral-skills MCP server](https://glama.ai/mcp/servers/postoncehq/sortviral-skills/badges/score.svg)](https://glama.ai/mcp/servers/postoncehq/sortviral-skills)
 
