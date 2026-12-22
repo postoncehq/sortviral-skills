@@ -1,14 +1,10 @@
 // sortviral-mcp: a local MCP server (stdio) that forwards tool calls to the SortViral Chrome extension over
 // ws://127.0.0.1. It only passes messages; the extension loads and scores posts in the user's own browser.
-// The SortViral store extension connects with no code (founder, 2026-12-04: the code was too much friction;
-// web pages can't reach the bridge, the origin is checked, and every tool is read-only). Any other extension
-// (an unpacked test build) still pairs once with a 4-digit code; that token is kept in
-// ~/.config/sortviral-mcp/pair.json.
-import { randomBytes, randomInt } from 'node:crypto';
+// There is no pairing code for any build (founder, 2026-12-04 for the store extension; 2026-12-21 for unpacked
+// and test builds too, after a hidden automation Chrome's test build grabbed the bridge and showed its code
+// off-screen). What keeps it safe: the bridge listens on 127.0.0.1 only, ws.js refuses every origin that is not a
+// chrome-extension:// one (web pages can't connect), and every tool is read-only.
 import { readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { listen } from './ws.js';
 import { TOOLS, TOOL_NAMES, INSTRUCTIONS, PROMPTS } from './tools.js';
 
@@ -17,47 +13,32 @@ import { TOOLS, TOOL_NAMES, INSTRUCTIONS, PROMPTS } from './tools.js';
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 // Every AI chat or Claude Code session starts its own bridge, so a busy computer runs many at once. The extension
 // tries every port in this range; keep it in step with PORTS in the extension's sortviral/background.js.
-// The Chrome Web Store SortViral. SORTVIRAL_EXTENSION_IDS (comma-separated) adds test builds that skip the code.
-export const TRUSTED = new Set(['dpeebhlgjdcgmeceoajfipifboiglfgj', ...String(process.env.SORTVIRAL_EXTENSION_IDS || '').split(',').map(s => s.trim()).filter(Boolean)]);
-const trusted = origin => TRUSTED.has(String(origin || '').replace('chrome-extension://', '').replace(/\/$/, ''));
 export const PORTS = Array.from({ length: 40 }, (_, i) => 47821 + i);
-const DIR = process.env.SORTVIRAL_MCP_DIR || join(homedir(), '.config', 'sortviral-mcp');
 const CALL_TIMEOUT = 10 * 60e3;
 const log = (...a) => process.stderr.write(`[sortviral-mcp] ${a.join(' ')}\n`);
 
-// ---- pairing and the extension link ----
-let token = null, ext = null, paired = false, code = null, seq = 0, bound = false;
+// ---- the extension link ----
+let ext = null, ready = false, seq = 0, bound = false;
 const pending = new Map();
-async function loadToken() { try { token = JSON.parse(await readFile(join(DIR, 'pair.json'), 'utf8')).token || null; } catch { token = null; } }
-async function saveToken(t) { await mkdir(DIR, { recursive: true }); await writeFile(join(DIR, 'pair.json'), JSON.stringify({ token: t }), { mode: 0o600 }); token = t; }
 
 function failPending(message) { for (const [id, p] of pending) { clearTimeout(p.timer); p.reject(new Error(message)); pending.delete(id); } }
 function onClient(conn) {
-  // One Chrome at a time. A paired one keeps the bridge (another Chrome window or profile would otherwise knock
-  // it off every few seconds); the newcomer is told it's busy. An unpaired one is replaced, and its calls fail now.
-  if (ext && paired) { conn.send({ type: 'busy' }); setTimeout(() => conn.close(), 100); return; }
+  // One Chrome at a time. A connected one keeps the bridge (another Chrome window or profile would otherwise knock
+  // it off every few seconds); the newcomer is told it's busy. One that never said hello is replaced.
+  if (ext && ready) { conn.send({ type: 'busy' }); setTimeout(() => conn.close(), 100); return; }
   if (ext) { ext.close(); failPending('SortViral reconnected while working on this. Ask again.'); }
-  ext = conn; paired = false;
-  conn.on('message', async msg => {
-    if (msg.type === 'hello') {
-      await loadToken(); // another app's bridge may have paired since this one started (one token per computer)
-      if (trusted(conn.origin) || (token && msg.token === token)) { paired = true; code = null; conn.send({ type: 'ready', version: VERSION }); log('extension connected'); }
-      else { code = String(randomInt(1000, 10000)); conn.send({ type: 'pair', code }); log(`pairing code ${code}`); }
-    } else if (msg.type === 'approve') {
-      if (!code || msg.code !== code) return conn.send({ type: 'pair', code: code || String(randomInt(1000, 10000)), wrong: true });
-      const t = randomBytes(24).toString('hex');
-      await saveToken(t);
-      paired = true; code = null;
-      conn.send({ type: 'paired', token: t, version: VERSION });
-      log('paired');
-    } else if (msg.type === 'result' && pending.has(msg.id)) {
+  ext = conn; ready = false;
+  conn.on('message', msg => {
+    // Older extensions send a pairing token with hello; it is ignored. Any extension origin is ready at once.
+    if (msg.type === 'hello') { ready = true; conn.send({ type: 'ready', version: VERSION }); log(`extension connected (${conn.origin})`); }
+    else if (msg.type === 'result' && pending.has(msg.id)) {
       const p = pending.get(msg.id); pending.delete(msg.id); clearTimeout(p.timer);
       msg.error ? p.reject(Object.assign(new Error(msg.error.message || 'Failed'), { code: msg.error.code })) : p.resolve(msg.result);
     }
   });
   conn.on('close', () => {
     if (ext !== conn) return;
-    ext = null; paired = false;
+    ext = null; ready = false;
     failPending('SortViral disconnected (Chrome closed or the AI connection was turned off).');
   });
 }
@@ -65,7 +46,7 @@ function onClient(conn) {
 export function notReady() {
   if (!bound) return `SortViral can't open its connection: ${PORTS.length} other AI chats are already running SortViral on this computer. Quit and reopen your AI app (or close older chats and Claude Code sessions), then ask again.`;
   if (!ext) return 'SortViral is not connected. It needs the free SortViral Chrome extension: install it from https://chromewebstore.google.com/detail/dpeebhlgjdcgmeceoajfipifboiglfgj?utm_source=mcp and keep Chrome open. Already installed? Open Chrome; if it still does not connect, turn on "Ask your AI" from the SortViral toolbar icon.';
-  if (!paired) return `Approve this connection in Chrome: SortViral shows a pairing code; check it is ${code} and click Approve. Then ask again.`;
+  if (!ready) return 'SortViral is still connecting. Ask again in a few seconds.';
   return null;
 }
 
@@ -117,7 +98,6 @@ export async function handle(msg) {
 }
 
 export async function main() {
-  await loadToken();
   // All ports taken: keep trying, so this chat connects as soon as an older one closes.
   const bind = async () => {
     for (const port of PORTS) {

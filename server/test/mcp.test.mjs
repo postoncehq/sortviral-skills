@@ -52,7 +52,7 @@ test('frames round-trip, including long ones', () => {
   assert.deepEqual(frames.map(f => f.payload.toString()), ['hi', long]);
 });
 
-test('initialize, tools, pairing and a forwarded call', async () => {
+test('initialize, tools, an unpacked build connecting with no code, and a forwarded call', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'svmcp-'));
   const s = server(dir);
   try {
@@ -66,17 +66,10 @@ test('initialize, tools, pairing and a forwarded call', async () => {
     assert.match(before.result.content[0].text, /not connected/);
 
     await assert.rejects(connect(port, 'https://evil.example'), /403/);
+    // EXT is not the store ID: an unpacked test build is ready at once, with no pairing step.
     const ws = await connect(port, EXT);
     ws.send({ type: 'hello', version: 'test' });
-    const pair = await ws.next('pair');
-    assert.equal(pair.type, 'pair');
-    const waiting = await s.rpc('tools/call', { name: 'list_watchlist', arguments: {} });
-    assert.match(waiting.result.content[0].text, new RegExp(pair.code));
-    ws.send({ type: 'approve', code: '0000' === pair.code ? '1111' : '0000' });
-    assert.equal((await ws.next('wrong code')).wrong, true);
-    ws.send({ type: 'approve', code: pair.code });
-    const paired = await ws.next('paired');
-    assert.equal(paired.type, 'paired');
+    assert.equal((await ws.next('ready (unpacked)')).type, 'ready');
 
     const call = s.rpc('tools/call', { name: 'list_watchlist', arguments: {} });
     const req = await ws.next('call');
@@ -84,23 +77,24 @@ test('initialize, tools, pairing and a forwarded call', async () => {
     ws.send({ type: 'result', id: req.id, result: { creators: [] } });
     const res = await call;
     assert.deepEqual(res.result.structuredContent, { creators: [] });
+    assert.doesNotMatch(s.log(), /pairing/);
 
     // A second Chrome (another window or profile) is told the bridge is busy; the first keeps working.
     const other = await connect(port, EXT);
     assert.equal((await other.next('busy')).type, 'busy');
     other.close();
 
-    // A test build reconnecting with the saved token skips pairing.
+    // An older extension still sends a saved pairing token with hello: it is ignored and the build connects.
     ws.close();
     await new Promise(r => setTimeout(r, 200)); // the bridge sees the close
     const ws2 = await connect(port, EXT);
-    ws2.send({ type: 'hello', token: paired.token });
-    assert.equal((await ws2.next('ready (token)')).type, 'ready');
+    ws2.send({ type: 'hello', token: 'stale-token' });
+    assert.equal((await ws2.next('ready (old extension)')).type, 'ready');
     ws2.close();
   } finally { s.proc.kill(); }
 });
 
-test('the store SortViral connects with no code; Formats comes as instructions and a prompt', async () => {
+test('the store SortViral connects with no code too; Formats comes as instructions and a prompt', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'svmcp-'));
   const s = server(dir);
   let ws;
