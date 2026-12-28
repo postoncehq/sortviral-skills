@@ -41,10 +41,10 @@ SortViral connects by itself, with no code to approve. Step-by-step for each app
 | "What's blowing up on this channel right now?" | `sort_page` by rising (views per day) |
 | "Find the formats on instagram.com/natgeo and tell me which to copy" | `find_formats` + the `find-formats` skill |
 | "Compare the best posts of these 5 creators this month" | `find_outliers`, each post scored against its own creator |
-| "Scan my Watchlist and list this week's top 10" | `scan_watchlist` |
+| "Scan my Watchlist and list this week's top 10" | `find_outliers` with `["watchlist"]` |
 | "Search TikTok for 'iphone review' and sort by views per follower" | `search` |
 | "Find creators like @mkbhd that are growing fast" | `similar_accounts` (Instagram) |
-| "Get the transcript of this video" | `get_transcript` (TikTok, YouTube) |
+| "Get the transcripts of these 10 videos" | `get_transcript` (TikTok, YouTube; up to 20 at once) |
 
 Works on Instagram (Reels, Posts, search, hashtags), TikTok (profiles, search, hashtags, sounds), YouTube (Videos and Shorts), Facebook (Reels) and Pinterest (profiles, boards, search).
 

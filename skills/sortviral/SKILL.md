@@ -21,7 +21,7 @@ SortViral needs the free **SortViral Chrome extension** and Chrome open. If a to
 | One creator's best posts, sorted | `sort_page` with the profile link and a `metric` |
 | The standout posts across several creators | `find_outliers` with their profile links |
 | What formats work for a creator or a niche | `find_formats` (follow the `find-formats` skill) |
-| Their saved competitors' latest winners | `scan_watchlist`, then `list_watchlist` for who is on it |
+| Their saved competitors' latest winners | `find_outliers` with `["watchlist"]`, then `list_watchlist` for who is on it |
 | Follow a creator for later | `add_to_watchlist` |
 | A niche or keyword, sorted | `search` (Instagram, TikTok, Pinterest) |
 | Similar creators to research | `similar_accounts` (Instagram) |

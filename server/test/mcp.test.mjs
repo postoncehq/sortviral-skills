@@ -111,3 +111,130 @@ test('the store SortViral connects with no code too; Formats comes as instructio
     assert.equal((await ws.next('ready (store)')).type, 'ready');
   } finally { ws?.close(); s.proc.kill(); }
 });
+
+test('calls made while no extension is connected are counted and handed over once', async () => {
+  const s = server(await mkdtemp(join(tmpdir(), 'svmcp-')));
+  try {
+    const port = await s.ready();
+    for (let i = 0; i < 2; i++) assert.equal((await s.rpc('tools/call', { name: 'list_watchlist', arguments: {} })).result.isError, true);
+    const ws = await connect(port, EXT);
+    ws.send({ type: 'hello', version: 'test' });
+    assert.deepEqual((await ws.next('ready')).missed, { not_connected: 2 });
+    ws.close();
+    await new Promise(r => setTimeout(r, 200));
+    const again = await connect(port, EXT);
+    again.send({ type: 'hello', version: 'test' });
+    assert.equal((await again.next('ready')).missed, undefined);
+    again.close();
+  } finally { s.proc.kill(); }
+});
+
+async function connected() {
+  const s = server(await mkdtemp(join(tmpdir(), 'svmcp-')));
+  const ws = await connect(await s.ready(), EXT);
+  ws.send({ type: 'hello', version: '0.1.41' });
+  await ws.next('ready');
+  return { s, ws, answer: async (check, body) => { const m = await ws.next('call'); check(m); ws.send({ type: 'result', id: m.id, ...body }); } };
+}
+
+test('check_connection answers without the extension, and with its version once connected', async () => {
+  const s = server(await mkdtemp(join(tmpdir(), 'svmcp-')));
+  try {
+    const port = await s.ready();
+    const off = (await s.rpc('tools/call', { name: 'check_connection', arguments: {} })).result;
+    assert.equal(off.isError, undefined);
+    assert.equal(off.structuredContent.connected, false);
+    assert.match(off.structuredContent.problem, /not connected/);
+    const ws = await connect(port, EXT);
+    ws.send({ type: 'hello', version: '0.1.41' });
+    await ws.next('ready');
+    const on = (await s.rpc('tools/call', { name: 'check_connection' })).result.structuredContent;
+    assert.equal(on.connected, true);
+    assert.equal(on.extension_version, '0.1.41');
+    ws.close();
+  } finally { s.proc.kill(); }
+});
+
+test('minimum views and score filter every post, then cut to the limit', async () => {
+  const { s, ws, answer } = await connected();
+  try {
+    const posts = [{ url: 'a', views: 9e4, outlier: { score: 4 } }, { url: 'b', views: 9e4, outlier: { score: 3 } }, { url: 'c', views: 100, outlier: { score: 9 } }, { url: 'd', views: 9e4, outlier: { score: 1 } }, { url: 'e', outlier: { score: 9 } }];
+    const call = s.rpc('tools/call', { name: 'sort_page', arguments: { url: 'x', limit: 1, min_views: 25000, min_outlier: 2 } });
+    await answer(m => assert.deepEqual(m.args, { url: 'x', limit: 500 }), { result: { loaded: 5, posts } });
+    const r = (await call).result.structuredContent;
+    assert.deepEqual(r.posts.map(p => p.url), ['a']);
+    assert.deepEqual(r.filter, { min_views: 25000, min_outlier: 2, checked: 5, matched: 2 });
+    const top = s.rpc('tools/call', { name: 'find_outliers', arguments: { creators: ['watchlist'], min_outlier: 3 } });
+    await answer(m => assert.equal(m.args.min_outlier, undefined), { result: { top: posts } });
+    assert.deepEqual((await top).result.structuredContent.top.map(p => p.url), ['a', 'b', 'c', 'e']);
+    // No minimums: the call goes through untouched.
+    const plain = s.rpc('tools/call', { name: 'sort_page', arguments: { url: 'x', limit: 1 } });
+    await answer(m => assert.equal(m.args.limit, 1), { result: { posts } });
+    assert.equal((await plain).result.structuredContent.filter, undefined);
+  } finally { ws.close(); s.proc.kill(); }
+});
+
+test('several transcripts: one at a time, skipped ones named, a slowed-down site left alone', async () => {
+  process.env.SORTVIRAL_MCP_PAUSE = '0';
+  const { s, ws, answer } = await connected();
+  try {
+    const tt = n => `https://www.tiktok.com/@a/video/${n}`, yt = 'https://youtu.be/abcdefghijk';
+    const call = s.rpc('tools/call', { name: 'get_transcript', arguments: { urls: [tt(1), tt(1), 'https://www.instagram.com/reel/x/', tt(2), tt(3), yt] } });
+    await answer(m => assert.equal(m.args.url, tt(1)), { result: { url: tt(1), text: 'x'.repeat(5000) } });
+    await answer(m => assert.equal(m.args.url, tt(2)), { error: { message: 'The site asked SortViral to slow down.' } });
+    await answer(m => assert.equal(m.args.url, yt), { result: { url: yt, text: 'hi' } });
+    const r = (await call).result.structuredContent;
+    assert.equal(r.asked, 5);
+    assert.deepEqual(r.transcripts.map(t => [t.url, t.text.length, !!t.cut]), [[tt(1), 4000, true], [yt, 2, false]]);
+    assert.deepEqual(r.skipped.map(x => x.url), ['https://www.instagram.com/reel/x/', tt(2), tt(3)]);
+    const many = await s.rpc('tools/call', { name: 'get_transcript', arguments: { urls: Array.from({ length: 21 }, (_, i) => tt(i)) } });
+    assert.equal(many.result.isError, true);
+    const one = s.rpc('tools/call', { name: 'get_transcript', arguments: { url: yt } });
+    await answer(m => assert.deepEqual(m.args, { url: yt }), { result: { url: yt, text: 'y'.repeat(5000) } });
+    assert.equal((await one).result.structuredContent.text.length, 5000);
+  } finally { delete process.env.SORTVIRAL_MCP_PAUSE; ws.close(); s.proc.kill(); }
+});
+
+test('an extension too old to remove from the Watchlist says what to do', async () => {
+  const { s, ws, answer } = await connected();
+  try {
+    const call = s.rpc('tools/call', { name: 'remove_from_watchlist', arguments: { url: 'https://www.tiktok.com/@a' } });
+    await answer(m => assert.equal(m.tool, 'remove_from_watchlist'), { error: { message: 'Unknown tool' } });
+    assert.match((await call).result.content[0].text, /0\.1\.41.*too old[\s\S]*press ×/);
+  } finally { ws.close(); s.proc.kill(); }
+});
+
+test('every prompt fills in its page, and the store manifest lists every tool and prompt', async () => {
+  const { TOOLS, PROMPTS } = await import('../tools.js');
+  for (const p of PROMPTS) { assert.match(p.text({ url: 'https://www.tiktok.com/@khaby.lame' }), /khaby\.lame[\s\S]*find_formats/); assert.match(p.text({}), /find_formats/); }
+  const { readFileSync } = await import('node:fs');
+  const m = JSON.parse(readFileSync(new URL('../mcpb/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(m.tools.map(t => t.name).sort(), TOOLS.map(t => t.name).sort());
+  assert.deepEqual(m.prompts.map(p => p.name), PROMPTS.map(p => p.name));
+});
+
+test('formats on the Watchlist return weak posts too, not only the winners', async () => {
+  const { s, ws, answer } = await connected();
+  try {
+    const posts = [9, 8, 7, 6, 5, 4, 0.3, 0.2].map(score => ({ outlier: { score } })).concat([{ url: 'too new to score' }]);
+    const call = s.rpc('tools/call', { name: 'find_formats', arguments: { url: 'watchlist', limit: 4 } });
+    await answer(m => assert.deepEqual(m.args, { url: 'watchlist', limit: 5000 }), { result: { posts } });
+    const r = (await call).result.structuredContent;
+    assert.deepEqual(r.posts.map(p => p.outlier.score), [9, 8, 0.3, 0.2]);
+    assert.match(r.sample, /2 strongest and 2 weakest of 8/);
+  } finally { ws.close(); s.proc.kill(); }
+});
+
+test('a slow batch of transcripts returns what it has and names the rest', async () => {
+  Object.assign(process.env, { SORTVIRAL_MCP_PAUSE: '0', SORTVIRAL_MCP_BATCH_MS: '50' });
+  const { s, ws, answer } = await connected();
+  try {
+    const urls = ['https://youtu.be/aaaaaaaaaaa', 'https://youtu.be/bbbbbbbbbbb'];
+    const call = s.rpc('tools/call', { name: 'get_transcript', arguments: { urls } });
+    await new Promise(r => setTimeout(r, 100));
+    await answer(() => {}, { result: { url: urls[0], text: 'hi' } });
+    const r = (await call).result.structuredContent;
+    assert.equal(r.transcripts.length, 1);
+    assert.match(r.skipped[0].reason, /Ask for this one again/);
+  } finally { delete process.env.SORTVIRAL_MCP_PAUSE; delete process.env.SORTVIRAL_MCP_BATCH_MS; ws.close(); s.proc.kill(); }
+});

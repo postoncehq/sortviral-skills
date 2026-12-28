@@ -20,7 +20,7 @@ Raw views favour big accounts. An **outlier score** (views ÷ the creator's usua
 ## Several creators or a niche
 
 - A list of creators: `find_outliers` with their profile links and `days`. Each post is scored against its own creator, so small and big accounts compare fairly.
-- Saved competitors: `scan_watchlist`.
+- Saved competitors: `find_outliers` with `["watchlist"]`.
 - A topic: `search` on TikTok, Instagram or Pinterest; there the score is views ÷ the creator's followers, which surfaces small accounts that broke out.
 
 ## Read the scores right

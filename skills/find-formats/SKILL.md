@@ -12,7 +12,7 @@ A format is a **hook pattern plus how the video is filmed**: "price reveal, stre
 
 ## Steps
 
-1. **Get the posts.** Call `find_formats` with the creator's page link, or `"watchlist"` (if it says the Watchlist isn't scanned, call `scan_watchlist` first). On Instagram use the profile link (`instagram.com/name/`), not the Reels tab: only the profile page carries captions. For several creators, run it once per creator.
+1. **Get the posts.** Call `find_formats` with the creator's page link, or `"watchlist"` (if it says the Watchlist isn't scanned, call `find_outliers` with `["watchlist"]` first). On Instagram use the profile link (`instagram.com/name/`), not the Reels tab: only the profile page carries captions. For several creators, run it once per creator.
 2. **Group.** Read each post's caption, transcript and type. Put posts that share both the hook pattern and the filming style in one format. A format needs at least 2 posts; the rest go under Other and are left out. Ignore hashtags.
 3. **Rank by the median.** Rank formats by the **median** outlier score of their posts, never by their single best post. One 200x hit in a format whose usual post does 3x is luck, not a format.
 4. **Report** each format as: a short name, a one-line definition someone could film from, the post count, the median outlier score, and the 3 best posts as links with their scores. A table works well.

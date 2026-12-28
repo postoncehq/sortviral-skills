@@ -1,0 +1,155 @@
+{
+  "manifest_version": "0.3",
+  "name": "sortviral",
+  "display_name": "SortViral",
+  "version": "1.4.0",
+  "description": "TikTok, Instagram and YouTube MCP: sort any creator's posts by views and find the viral outliers.",
+  "long_description": "SortViral is a TikTok, Instagram and YouTube MCP server. Ask your AI for any creator's most viewed posts and viral outliers and SortViral answers from your own Chrome: it loads their TikTok, Instagram, YouTube, Facebook or Pinterest posts, sorts them by views, scores each one against the creator's usual (an outlier score), and finds the formats that keep beating it, with captions and transcripts. Scan a whole Watchlist of competitors, search a niche and sort it by views per follower, or pull one video's transcript. Read-only: it never posts, likes or follows. Requires the free SortViral Chrome extension; no API key, no server, nothing leaves your computer but what your AI asks for.\n\nRequires the free SortViral Chrome extension (sortviral.com). Runs in your own Chrome, signed in as you. Read-only.\n\nTry: \"Find the outliers on @mrbeast's TikTok from the last 90 days\" · \"Find the formats on instagram.com/natgeo and tell me which to copy\" · \"Scan my Watchlist and list this week's top 10\" · \"Search TikTok for 'iphone review' and sort by views per follower\"",
+  "author": {
+    "name": "SortViral",
+    "url": "https://sortviral.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/postoncehq/sortviral-skills"
+  },
+  "homepage": "https://sortviral.com/ai/",
+  "documentation": "https://sortviral.com/ai/",
+  "support": "https://sortviral.com/support/",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/bin/sortviral-mcp.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/bin/sortviral-mcp.js"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "sort_page",
+      "description": "Load every post on a creator, search, hashtag or sound page and sort it by views, outlier score, rising speed or engagement."
+    },
+    {
+      "name": "find_outliers",
+      "description": "Scan several creators, or your whole Watchlist, and return their best posts combined, each scored against its own creator's usual."
+    },
+    {
+      "name": "find_formats",
+      "description": "Return a creator's posts, strong and weak, with captions and outlier scores, to group into the formats that keep winning."
+    },
+    {
+      "name": "list_watchlist",
+      "description": "List the creators on your SortViral Watchlist and their bookmarked posts."
+    },
+    {
+      "name": "add_to_watchlist",
+      "description": "Add a creator to your SortViral Watchlist by profile link."
+    },
+    {
+      "name": "remove_from_watchlist",
+      "description": "Remove a creator from your SortViral Watchlist by profile link."
+    },
+    {
+      "name": "get_post",
+      "description": "Every number SortViral has for one post, including its outlier score."
+    },
+    {
+      "name": "get_transcript",
+      "description": "The published captions of TikTok or YouTube videos as plain text, one or up to 20 at a time."
+    },
+    {
+      "name": "get_my_post_insights",
+      "description": "Private insights of your own TikTok, Instagram, YouTube or Facebook post: retention curve (TikTok, YouTube, Facebook), average watch time, full-watch rate or stayed-to-watch, new followers, saves and shares."
+    },
+    {
+      "name": "similar_accounts",
+      "description": "The accounts Instagram lists as similar to a profile, with how far their posts travel."
+    },
+    {
+      "name": "search",
+      "description": "Search Instagram, TikTok or Pinterest and sort the results by views per follower."
+    },
+    {
+      "name": "check_connection",
+      "description": "Check that Chrome is open and SortViral is connected."
+    }
+  ],
+  "prompts": [
+    {
+      "name": "find_formats",
+      "description": "Find a creator's (or your Watchlist's) winning formats, ranked by median outlier score.",
+      "arguments": [
+        "url"
+      ],
+      "text": "Find the formats on ${arguments.url}."
+    },
+    {
+      "name": "creator_recap",
+      "description": "What one creator has been posting lately and what stands out.",
+      "arguments": [
+        "url"
+      ],
+      "text": "Recap ${arguments.url} with SortViral."
+    },
+    {
+      "name": "find_hooks",
+      "description": "The opening lines that win, as fill-in-the-blank templates.",
+      "arguments": [
+        "url"
+      ],
+      "text": "Find the hooks that work on ${arguments.url} with SortViral."
+    },
+    {
+      "name": "find_topics",
+      "description": "The subjects that win, and the ones that only get repeated.",
+      "arguments": [
+        "url"
+      ],
+      "text": "Find the topics that work on ${arguments.url} with SortViral."
+    },
+    {
+      "name": "what_to_make_next",
+      "description": "Three video ideas, each built from posts that are already winning.",
+      "arguments": [
+        "url"
+      ],
+      "text": "Suggest what I should make next from what works on ${arguments.url}, with SortViral."
+    }
+  ],
+  "keywords": [
+    "tiktok-mcp",
+    "instagram-mcp",
+    "youtube-mcp",
+    "tiktok",
+    "instagram",
+    "youtube",
+    "viral-videos",
+    "most-viewed",
+    "sort-by-views",
+    "outliers",
+    "youtube-shorts",
+    "instagram-reels",
+    "tiktok-analytics",
+    "competitor-research",
+    "sortviral",
+    "chrome-extension"
+  ],
+  "license": "MIT",
+  "privacy_policies": [
+    "https://sortviral.com/privacy/"
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}
