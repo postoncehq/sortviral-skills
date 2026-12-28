@@ -33,6 +33,13 @@ Claude: Loaded his latest 100 posts and scored each against his usual views.
 
 SortViral connects by itself, with no code to approve. Step-by-step for each app: [sortviral.com/ai](https://sortviral.com/ai/?utm_source=github&utm_campaign=skills).
 
+## What it reads and changes
+
+- **Reads:** the pages you ask about, opened in your own Chrome with your own sign-ins. `get_my_post_insights` also reads the private insights (retention, watch time, new followers) of your own posts, only when you ask, and hands them to your AI app.
+- **Changes:** only your SortViral Watchlist, kept in Chrome. It never posts, likes, follows or messages.
+- **Several Chromes or profiles:** each has its own Watchlist. Answers about the Watchlist say which Chrome was used.
+- **Connection:** `sortviral-mcp` listens on 127.0.0.1 only, and only Chrome extensions can connect to it.
+
 ## What you can ask
 
 | Ask | What happens |
