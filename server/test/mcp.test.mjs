@@ -9,8 +9,9 @@ import { encodeFrame, decodeFrames, allowedOrigin } from '../ws.js';
 
 const EXT = 'chrome-extension://' + 'a'.repeat(32);
 
+// Its own ports, so a real Chrome on this computer never joins a test.
 function server(dir) {
-  const p = spawn(process.execPath, [new URL('../bin/sortviral-mcp.js', import.meta.url).pathname], { env: { ...process.env, SORTVIRAL_MCP_DIR: dir } });
+  const p = spawn(process.execPath, [new URL('../bin/sortviral-mcp.js', import.meta.url).pathname], { env: { SORTVIRAL_MCP_PORT: '52821', ...process.env, SORTVIRAL_MCP_DIR: dir } });
   let out = '', err = '';
   const waiters = [];
   p.stdout.on('data', d => { out += d; let i; while ((i = out.indexOf('\n')) >= 0) { const line = out.slice(0, i); out = out.slice(i + 1); const m = JSON.parse(line); const w = waiters.findIndex(x => x.id === m.id); if (w >= 0) waiters.splice(w, 1)[0].resolve(m); } });
@@ -76,7 +77,7 @@ test('initialize, tools, an unpacked build connecting with no code, and a forwar
     assert.equal(req.tool, 'list_watchlist');
     ws.send({ type: 'result', id: req.id, result: { creators: [] } });
     const res = await call;
-    assert.deepEqual(res.result.structuredContent, { creators: [] });
+    assert.deepEqual(res.result.structuredContent, { creators: [], chrome: { using: 'Chrome, SortViral test' } });
     assert.doesNotMatch(s.log(), /pairing/);
 
     // A second Chrome (another window or profile) is told the bridge is busy; the first keeps working.
@@ -237,4 +238,106 @@ test('a slow batch of transcripts returns what it has and names the rest', async
     assert.equal(r.transcripts.length, 1);
     assert.match(r.skipped[0].reason, /Ask for this one again/);
   } finally { delete process.env.SORTVIRAL_MCP_PAUSE; delete process.env.SORTVIRAL_MCP_BATCH_MS; ws.close(); s.proc.kill(); }
+});
+
+const OWN = { id: 'own', version: '0.1.43', browser: { name: 'Google Chrome 158 on macOS', test: false, creators: 53, first: ['a', 'b', 'c'] } };
+const WORK = { id: 'work', version: '0.1.43', browser: { name: 'Google Chrome 158 on macOS', test: false, creators: 0, first: [] } };
+const TEST = { id: 'test', version: '0.1.43', browser: { name: 'Test browser (Chromium) 153 on macOS', test: true, creators: 0, first: [] } };
+async function chromes() {
+  process.env.SORTVIRAL_MCP_GRACE_MS = '300';
+  const s = server(await mkdtemp(join(tmpdir(), 'svmcp-')));
+  delete process.env.SORTVIRAL_MCP_GRACE_MS;
+  const port = await s.ready(), open = [];
+  const until = async (ws, type) => { for (;;) { const m = await ws.next(type); if (m.type === type) return m; } };
+  return {
+    s, until,
+    join: async (hello, type) => { const ws = await connect(port, EXT); open.push(ws); ws.send({ type: 'hello', ...hello }); await until(ws, type); return ws; },
+    // One tool call, answered by the Chrome that should get it.
+    ask: async (ws, name = 'add_to_watchlist', body = { result: { watchlist_size: 1 } }) => { const r = s.rpc('tools/call', { name, arguments: { url: 'x' } }); const m = await until(ws, 'call'); ws.send({ type: 'result', id: m.id, ...body }); return (await r).result; },
+    end: () => { open.forEach(w => w.close()); s.proc.kill(); }
+  };
+}
+
+test('two Chromes: every saved-data answer names the one used and warns about the other', async () => {
+  const c = await chromes();
+  try {
+    const work = await c.join(WORK, 'ready');
+    const alone = (await c.ask(work)).structuredContent.chrome;
+    assert.match(alone.using, /Google Chrome 158 on macOS, empty Watchlist/);
+    assert.equal(alone.warning, undefined);
+    await c.join(OWN, 'busy');
+    for (const name of ['add_to_watchlist', 'remove_from_watchlist', 'list_watchlist']) {
+      const r = await c.ask(work, name);
+      assert.match(r.structuredContent.chrome.using, /empty Watchlist/);
+      assert.match(r.structuredContent.chrome.also_open[0], /Watchlist of 53 \(@a, @b, @c, …\)/);
+      assert.match(r.structuredContent.chrome.warning, /More than one Chrome/);
+      assert.match(r.content[0].text, /More than one Chrome/); // clients that read only the text see it too
+    }
+    const check = (await c.s.rpc('tools/call', { name: 'check_connection' })).result.structuredContent;
+    assert.match(check.chrome.warning, /More than one Chrome/);
+    // "Not on the Watchlist" may only mean the wrong Chrome, so errors say which one too.
+    const err = await c.ask(work, 'remove_from_watchlist', { error: { message: 'That creator isn\'t on the Watchlist.' } });
+    assert.equal(err.isError, true);
+    assert.match(err.content[0].text, /empty Watchlist[\s\S]*More than one Chrome/);
+    // Nothing saved is involved: no extra words.
+    assert.equal((await c.ask(work, 'get_post')).structuredContent.chrome, undefined);
+  } finally { c.end(); }
+});
+
+test('the Chrome in use closes: the waiting one takes over, and the next answer says so once', async () => {
+  const c = await chromes();
+  try {
+    const work = await c.join(WORK, 'ready');
+    await c.ask(work);
+    const own = await c.join(OWN, 'busy');
+    work.close();
+    await c.until(own, 'ready');
+    assert.match((await c.ask(own)).structuredContent.chrome.warning, /moved to another Chrome\. Earlier answers came from: .*empty Watchlist/);
+    assert.equal((await c.ask(own)).structuredContent.chrome.warning, undefined);
+  } finally { c.end(); }
+});
+
+test('a short drop does not move the connection to the waiting Chrome', async () => {
+  const c = await chromes();
+  try {
+    const own = await c.join(OWN, 'ready');
+    await c.ask(own);
+    await c.join(WORK, 'busy');
+    own.close();
+    await new Promise(r => setTimeout(r, 50));
+    const back = await c.join(OWN, 'ready');
+    assert.doesNotMatch((await c.ask(back)).structuredContent.chrome.warning, /moved/);
+  } finally { c.end(); }
+});
+
+test('a test browser gives way to the user\'s own Chrome, after the call it is working on', async () => {
+  const c = await chromes();
+  try {
+    const auto = await c.join(TEST, 'ready');
+    const call = c.s.rpc('tools/call', { name: 'add_to_watchlist', arguments: { url: 'x' } });
+    const m = await c.until(auto, 'call');
+    const own = await c.join(OWN, 'busy');
+    auto.send({ type: 'result', id: m.id, result: { watchlist_size: 1 } });
+    assert.match((await call).result.structuredContent.chrome.using, /Test browser/);
+    await c.until(own, 'ready');
+    const next = (await c.ask(own)).structuredContent.chrome;
+    assert.match(next.using, /Watchlist of 53/);
+    assert.match(next.warning, /moved.*Test browser/);
+    // Only the test browser is waiting now: listed, but no warning.
+    const later = (await c.ask(own)).structuredContent.chrome;
+    assert.equal(later.also_open.length, 1);
+    assert.equal(later.warning, undefined);
+  } finally { c.end(); }
+});
+
+test('two Chromes with an older extension, which sends no name or id, still warn', async () => {
+  const c = await chromes();
+  try {
+    const one = await c.join({ version: '0.1.41' }, 'ready');
+    const two = await c.join({ version: '0.1.41' }, 'busy');
+    assert.match((await c.ask(one)).structuredContent.chrome.warning, /More than one Chrome/);
+    one.close();
+    await c.until(two, 'ready');
+    assert.match((await c.ask(two)).structuredContent.chrome.warning, /moved/);
+  } finally { c.end(); }
 });

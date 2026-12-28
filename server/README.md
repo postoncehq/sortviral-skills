@@ -22,6 +22,8 @@ That's it: Chrome must be open, and SortViral connects with no code.
 
 Prompts (slash commands in Claude and Cursor): `find_formats`, `creator_recap`, `find_hooks`, `find_topics`, `what_to_make_next`. They compare winners with weak posts and give the post count behind every pattern.
 
+Several Chromes or profiles? Each has its own Watchlist, and SortViral uses one at a time. Answers about the Watchlist name the Chrome they used and warn when another one is open. To use a different one, turn off "Ask your AI" from the SortViral toolbar icon in the others.
+
 Nothing is posted, liked or followed; the only thing it can change is your own Watchlist. Requests run one at a time at the same pace as the extension.
 
 No pairing code, for any build of the extension. The bridge listens on 127.0.0.1 only, and only Chrome extensions can connect to it (web pages are refused by origin).

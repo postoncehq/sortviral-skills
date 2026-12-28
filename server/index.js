@@ -14,51 +14,113 @@ import { TOOLS, TOOL_NAMES, INSTRUCTIONS, PROMPTS } from './tools.js';
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 // Every AI chat or Claude Code session starts its own bridge, so a busy computer runs many at once. The extension
 // tries every port in this range; keep it in step with PORTS in the extension's sortviral/background.js.
-export const PORTS = Array.from({ length: 40 }, (_, i) => 47821 + i);
+export const PORTS = Array.from({ length: 40 }, (_, i) => Number(process.env.SORTVIRAL_MCP_PORT || 47821) + i); // the env is for tests
 const CALL_TIMEOUT = 10 * 60e3;
 const log = (...a) => process.stderr.write(`[sortviral-mcp] ${a.join(' ')}\n`);
 
 // ---- the extension link ----
-let ext = null, ready = false, seq = 0, bound = false, extVersion = null;
+// Every Chrome (browser or profile) running SortViral connects here, and each has its own Watchlist. One is used,
+// the rest wait. `who` says which Chrome a connection is, in words the user can recognise.
+const GRACE = Number(process.env.SORTVIRAL_MCP_GRACE_MS || 10e3);
+let ext = null, seq = 0, bound = false;
+const greeting = new Set(), waiting = new Set(); // connected but no hello yet | said hello, not in use
+let last = null, told = null, grace = null; // who was in use last | who the last saved-data answer named | waiting for `last` to return
 const pending = new Map();
 // Calls that never reached the extension, by reason. Handed over when it connects; nothing is sent anywhere from here.
 let missed = {};
 const miss = code => { missed[code] = (missed[code] || 0) + 1; };
 
 function failPending(message) { for (const [id, p] of pending) { clearTimeout(p.timer); p.reject(new Error(message)); pending.delete(id); } }
+
+let unnamed = 0;
+function whoIs(conn, msg) {
+  const who = { id: msg.id || null, version: msg.version || null, origin: conn.origin, agent: conn.agent, browser: msg.browser || null };
+  // Extensions before 0.1.43 send no id. One that comes back after a drop looks the same, so it counts as the same Chrome.
+  if (!who.id) who.id = last && !ext && last.origin === who.origin && last.agent === who.agent ? last.id : `unnamed-${++unnamed}`;
+  return who;
+}
+export function label({ browser, agent, version }) {
+  const old = /Chrome\/(\d+)/.exec(agent || '')?.[1];
+  const parts = [browser?.name || `Chrome${old ? ` ${old}` : ''}`];
+  if (Number.isInteger(browser?.creators)) parts.push(browser.creators ? `Watchlist of ${browser.creators} (${browser.first.map(h => '@' + h).join(', ')}${browser.creators > browser.first.length ? ', …' : ''})` : 'empty Watchlist');
+  parts.push(`SortViral ${version || 'unknown version'}`);
+  return parts.join(', ');
+}
+
+function use(conn) {
+  clearTimeout(grace); grace = null;
+  waiting.delete(conn);
+  ext = conn; last = conn.who;
+  conn.send({ type: 'ready', version: VERSION, ...(Object.keys(missed).length ? { missed } : {}) }); missed = {};
+  log(`extension connected (${conn.origin})`);
+}
+// A test browser (Chrome for Testing, headless) gives way to the user's own Chrome, but never in the middle of a call.
+function yieldToUser() {
+  if (!ext?.who.browser?.test || pending.size) return;
+  const own = [...waiting].find(c => !c.who.browser?.test);
+  if (!own) return;
+  const test = ext;
+  waiting.add(test); test.send({ type: 'busy' });
+  use(own);
+}
+function admit(conn) {
+  // The same Chrome again, before its old connection was seen to close.
+  for (const old of [ext, ...waiting]) if (old && old !== conn && old.who.id === conn.who.id) { if (old === ext) { ext = null; failPending('SortViral reconnected while working on this. Ask again.'); } waiting.delete(old); old.close(); }
+  if (!ext && (!grace || conn.who.id === last.id)) return use(conn);
+  waiting.add(conn); conn.send({ type: 'busy' });
+  yieldToUser();
+}
 function onClient(conn) {
-  // One Chrome at a time. A connected one keeps the bridge (another Chrome window or profile would otherwise knock
-  // it off every few seconds); the newcomer is told it's busy. One that never said hello is replaced.
-  if (ext && ready) { conn.send({ type: 'busy' }); setTimeout(() => conn.close(), 100); return; }
-  if (ext) { ext.close(); failPending('SortViral reconnected while working on this. Ask again.'); }
-  ext = conn; ready = false;
+  // One Chrome at a time. The one in use keeps the bridge; a newcomer is told it's busy and waits.
+  greeting.add(conn);
+  if (ext) conn.send({ type: 'busy' });
   conn.on('message', msg => {
     // Older extensions send a pairing token with hello; it is ignored. Any extension origin is ready at once.
-    if (msg.type === 'hello') { ready = true; extVersion = msg.version || null; conn.send({ type: 'ready', version: VERSION, ...(Object.keys(missed).length ? { missed } : {}) }); missed = {}; log(`extension connected (${conn.origin})`); }
-    else if (msg.type === 'result' && pending.has(msg.id)) {
+    if (msg.type === 'hello' && greeting.delete(conn)) { conn.who = whoIs(conn, msg); admit(conn); return; }
+    if (!conn.who) return;
+    if (msg.browser) conn.who.browser = msg.browser; // its Watchlist changed
+    if (msg.type === 'result' && conn === ext && pending.has(msg.id)) {
       const p = pending.get(msg.id); pending.delete(msg.id); clearTimeout(p.timer);
       msg.error ? p.reject(Object.assign(new Error(msg.error.message || 'Failed'), { code: msg.error.code })) : p.resolve(msg.result);
+      yieldToUser();
     }
   });
   conn.on('close', () => {
+    greeting.delete(conn); waiting.delete(conn);
     if (ext !== conn) return;
     if (pending.size) miss('disconnected');
-    ext = null; ready = false; extVersion = null;
+    ext = null;
     failPending('SortViral disconnected (Chrome closed or the AI connection was turned off).');
+    // An extension update or a short drop: give the same Chrome a moment to return before using another one.
+    grace = setTimeout(() => { grace = null; const next = [...waiting].sort((a, b) => !!a.who.browser?.test - !!b.who.browser?.test)[0]; if (next) use(next); }, GRACE);
+    grace.unref();
   });
+}
+
+// What the user has saved lives in one Chrome, so these answers say which one, and warn when it may be the wrong one.
+const isWatchlist = u => String(u).trim().toLowerCase() === 'watchlist';
+const usesSaved = (tool, args) => /^(list_watchlist|add_to_watchlist|remove_from_watchlist|check_connection)$/.test(tool) || (tool === 'find_formats' && isWatchlist(args.url)) || (tool === 'find_outliers' && [].concat(args.creators || []).some(isWatchlist));
+function whichChrome(who) {
+  const others = [...waiting].filter(c => c.who.id !== who.id).map(c => c.who), warn = [];
+  if (told && told.id !== who.id) warn.push(`The connection moved to another Chrome. Earlier answers came from: ${label(told)}. Each Chrome has its own Watchlist, so anything saved before is in that one.`);
+  // A test browser waiting behind the user's own Chrome is no reason to worry them.
+  if (others.some(o => !!o.browser?.test === !!who.browser?.test)) warn.push('More than one Chrome is running SortViral, and each has its own Watchlist. Tell the user which one was used. If it is the wrong one, they turn off "Ask your AI" from its SortViral toolbar icon, wait a few seconds and ask again.');
+  told = who;
+  return { using: label(who), ...(others.length ? { also_open: others.map(label) } : {}), ...(warn.length ? { warning: warn.join(' ') } : {}) };
 }
 
 export function notReady() {
   if (!bound) return `SortViral can't open its connection: ${PORTS.length} other AI chats are already running SortViral on this computer. Quit and reopen your AI app (or close older chats and Claude Code sessions), then ask again.`;
+  if (!ext && grace && waiting.size) return 'The Chrome that SortViral was using just disconnected. Another one takes over in a few seconds. Ask again then.';
+  if (!ext && greeting.size) return 'SortViral is still connecting. Ask again in a few seconds.';
   if (!ext) return 'SortViral is not connected. It needs the free SortViral Chrome extension: install it from https://chromewebstore.google.com/detail/dpeebhlgjdcgmeceoajfipifboiglfgj?utm_source=mcp and keep Chrome open. Already installed? Open Chrome; if it still does not connect, turn on "Ask your AI" from the SortViral toolbar icon.';
-  if (!ready) return 'SortViral is still connecting. Ask again in a few seconds.';
   return null;
 }
 
 function callExtension(tool, args) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    const timer = setTimeout(() => { pending.delete(id); miss('call_timeout'); reject(new Error('SortViral took longer than 10 minutes. Try a smaller page or a limit.')); }, CALL_TIMEOUT);
+    const timer = setTimeout(() => { pending.delete(id); miss('call_timeout'); reject(new Error('SortViral took longer than 10 minutes. Try a smaller page or a limit.')); yieldToUser(); }, CALL_TIMEOUT);
     pending.set(id, { resolve, reject, timer });
     ext.send({ type: 'call', id, tool, args });
   });
@@ -117,7 +179,7 @@ async function transcripts(urls) {
       done.push(long ? { ...r, text: r.text.slice(0, BATCH_CHARS), cut: 'Long transcript, start only. Ask for this video alone to get all of it.' } : r);
     } catch (e) {
       skipped.push({ url, reason: e.message });
-      if (!ready) { for (const u of list.slice(list.indexOf(url) + 1)) skipped.push({ url: u, reason: 'Skipped: SortViral disconnected.' }); break; }
+      if (!ext) { for (const u of list.slice(list.indexOf(url) + 1)) skipped.push({ url: u, reason: 'Skipped: SortViral disconnected.' }); break; }
       if (/slow down|daily limit/.test(e.message)) halted.add(site);
     }
   }
@@ -127,16 +189,17 @@ async function transcripts(urls) {
 function connection() {
   const problem = notReady();
   return problem ? { connected: false, connector_version: VERSION, problem }
-    : { connected: true, connector_version: VERSION, extension_version: extVersion, note: 'Chrome is open and SortViral is ready.' };
+    : { connected: true, connector_version: VERSION, extension_version: ext.who.version, note: 'Chrome is open and SortViral is ready.', chrome: whichChrome(ext.who) };
 }
 
 async function run(tool, args) {
+  const version = ext.who.version;
   if (tool === 'get_transcript' && Array.isArray(args.urls)) return transcripts([...(args.url ? [args.url] : []), ...args.urls]);
-  if (tool === 'find_formats' && String(args.url).trim().toLowerCase() === 'watchlist') return watchlistFormats(args);
+  if (tool === 'find_formats' && isWatchlist(args.url)) return watchlistFormats(args);
   if (FILTERED[tool] && (args.min_views != null || args.min_outlier != null)) return withMinimums(tool, args);
   try { return await callExtension(tool, args); } catch (e) {
     // The store updates extensions over a day or so, after this package.
-    if (e.message === 'Unknown tool') throw new Error(`The SortViral extension in Chrome (${extVersion || 'unknown version'}) is too old for ${tool}. Chrome updates it by itself, usually within a day.${tool === 'remove_from_watchlist' ? ' Until then, remove the creator in the SortViral bar: open Watchlist and press × next to the name.' : ''}`);
+    if (e.message === 'Unknown tool') throw new Error(`The SortViral extension in Chrome (${version || 'unknown version'}) is too old for ${tool}. Chrome updates it by itself, usually within a day.${tool === 'remove_from_watchlist' ? ' Until then, remove the creator in the SortViral bar: open Watchlist and press × next to the name.' : ''}`);
     throw e;
   }
 }
@@ -169,13 +232,15 @@ export async function handle(msg) {
     if (!TOOL_NAMES.has(name)) return fail(id, -32602, `Unknown tool: ${name}`);
     if (name === 'check_connection') { const c = connection(); return reply(id, { content: [{ type: 'text', text: JSON.stringify(c, null, 2) }], structuredContent: c }); }
     const wait = notReady();
-    if (wait) miss(!bound ? 'ports_busy' : !ext ? 'not_connected' : 'connecting');
+    if (wait) miss(!bound ? 'ports_busy' : grace && waiting.size || greeting.size ? 'connecting' : 'not_connected');
     if (wait) return reply(id, { content: [{ type: 'text', text: wait }], isError: true });
+    const args = params.arguments || {}, saved = usesSaved(name, args), { who } = ext;
     try {
-      const result = await run(name, params.arguments || {});
+      let result = await run(name, args);
+      if (saved && result && typeof result === 'object') result = { ...result, chrome: whichChrome(who) };
       return reply(id, { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 2) }], ...(result && typeof result === 'object' ? { structuredContent: Array.isArray(result) ? { items: result } : result } : {}) });
     } catch (e) {
-      return reply(id, { content: [{ type: 'text', text: e.message }], isError: true });
+      return reply(id, { content: [{ type: 'text', text: e.message + (saved ? `\n\nChrome: ${JSON.stringify(whichChrome(who), null, 2)}` : '') }], isError: true });
     }
   }
   if (id !== undefined && id !== null) return fail(id, -32601, `Method not found: ${method}`);
@@ -205,6 +270,6 @@ export async function main() {
   });
   process.stdin.on('end', () => process.exit(0));
   // A ping keeps the extension's service worker awake while an AI app is open.
-  setInterval(() => ext?.send({ type: 'ping' }), 20e3).unref();
+  setInterval(() => { for (const c of [ext, ...waiting]) c?.send({ type: 'ping' }); }, 20e3).unref();
 }
 

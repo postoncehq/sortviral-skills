@@ -55,7 +55,7 @@ export function listen(port, onClient) {
       const handlers = { message: [], close: [] };
       let buf = Buffer.alloc(0), parts = [], closed = false;
       const conn = {
-        origin: req.headers.origin,
+        origin: req.headers.origin, agent: req.headers['user-agent'],
         send(obj) { if (!closed) socket.write(encodeFrame(JSON.stringify(obj))); },
         close() { if (closed) return; closed = true; try { socket.write(encodeFrame('', 0x8)); } catch { /* gone */ } socket.end(); },
         on(ev, fn) { handlers[ev].push(fn); }
